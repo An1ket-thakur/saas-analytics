@@ -3,6 +3,12 @@ name: CI
 on:
   push:
     branches: [main]
+    # Docs-only pushes skip CI. Pull requests are not filtered here: the `changes` job
+    # below already skips every other job for them, and filtering the whole workflow
+    # would leave required checks "pending" so the PR could never be merged.
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
   pull_request:
   workflow_dispatch:
 
