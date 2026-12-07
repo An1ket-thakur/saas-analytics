@@ -1,4 +1,5 @@
 # Multi-Tenant SaaS Analytics & Observability Platform: Plan
+
 Last updated: 2026-12-07.
 
 Companion doc: the product spec (event model, metrics, plans, design decisions).
@@ -82,6 +83,7 @@ Decided? = Yes means settled; the code follows it. No means not yet decided.
 | Event ID rule | Required from the client | Server generates if missing | Yes | Events without one are rejected with 422; dedupe depends on it. |
 | Event API shape | snake_case names everywhere; two endpoints, POST /events (one event) and POST /events/batch (all-or-nothing); required fields event_id, user_id, event_name, timestamp; optional flat properties (string or boolean values, numbers sent as strings); unknown fields rejected; quota exceeded returns 403, rate limited returns 429 | Batch only; per-event batch results; 429 for quota | Yes | Full rules and limits are in docs/contracts/post-events.md. Strings for numbers avoid float rounding (0.1 + 0.2) and big-integer loss; the platform never does math on property values. |
 | Main API shape | Base path /v1; access token 15 minutes, refresh token 7 days; email verification and password reset from Phase 1; org id in the URL path (no server-side current org); cursor pagination; the same error format as ingestion; cookie auth with a CSRF header on state-changing requests; refresh-token reuse revokes all of the user's tokens; roles Owner, Admin, Member with a permission table; a resource in another org returns 404; analytics ranges past the plan's retention fail with 422 instead of being clamped | Org chosen by a header or session; bearer tokens | Yes | Full list and rules are in docs/contracts/api.md. Only the first phases' endpoints have bodies; billing, export, live feed and alerts have paths reserved. |
+| Git workflow | One short-lived branch per build step (for example phase-1/tenancy-migration), merged into main through a pull request; main is protected (pull request required with no approvals, checks go, node, database and smoke must pass; branches need not be up to date); each finished phase is tagged (phase-0) | One long-lived branch per phase; direct pushes to main | Yes | Pull requests run only the jobs their files affect; a push to main runs everything. |
 | Timestamps | Store client event time and server received time, all in UTC; dashboard converts for display | IST | Yes | IST is +5:30, so UTC hourly buckets would not line up with IST days. |
 | Load target | Design for 300 events/sec sustained and 1,000/sec bursts; adjust after the Phase 2 baseline |  | Yes | A stress target, far above 1M events/month (about 0.4/sec on average). |
 | ID format | Time-ordered UUIDs (UUIDv7) for entity tables; events keyed by project + event_id + event timestamp; rollups by natural keys | Random UUIDs; serial integers | Yes |  |
@@ -128,4 +130,5 @@ Implementation defaults chosen while building. They are not decisions; change th
 - The skeleton queue is skeleton.test and the throwaway gate route is POST /test-message. The real events queue is declared in Phase 2 with its dead-letter setup, so the two do not clash.
 - rls_probe is a throwaway table that exists only to prove grants and RLS; drop it in Phase 1.
 - Docker builds on a slow or flaky connection: a root .npmrc limits pnpm's parallel downloads and raises retries and timeouts, the Dockerfiles keep pnpm's package store in a BuildKit cache mount, and images are best built one at a time.
-- CI path-filters by service: a change to one service builds only that service, while shared files (lockfile, root config, packages/) rebuild all Node services.
+- scripts/dev.sh builds the images one at a time and pulls the base images first (docker compose up --build builds in parallel and can fail on a slow connection). The repo has a .gitattributes that keeps every text file as LF; CRLF files break shell scripts inside containers and fail the gofmt check.
+- On pull requests, CI path-filters by service (pushes to main and manual runs run everything): a change to one service builds only that service, while shared files (lockfile, root config, packages/) rebuild all Node services.

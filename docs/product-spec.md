@@ -87,7 +87,7 @@ The v1 selection above (eight limits, three features) is Decided; the full track
 - Dashboard header: plan badge, and a warning banner past about 80 percent usage.
 - Locked features (such as export on Free) show a lock and upgrade prompt.
 - Limit reached: a clear banner that events are being rejected, with an upgrade button.
-- API responses: 429 for too fast, and a distinct quota-exceeded error for the monthly cap.
+- API responses: 429 for too fast, and a distinct 403 `quota_exceeded` error for the monthly cap.
 
 ### How plans work underneath
 
@@ -107,8 +107,8 @@ The v1 selection above (eight limits, three features) is Decided; the full track
 - Query layer and migration tooling (Decided): Drizzle ORM for queries only, with no drizzle-kit. The SQL migration files are the source of truth, and the table definitions in the shared schema package (used by the API and the worker) are written by hand to match them. Recommended: a small CI test that compares the definitions against a freshly migrated database to catch drift. The partitioned events parent table is defined by hand; the daily partition child tables are not defined in the schema.
 - Worker language (Decided): Node.js. The event contract is a language-neutral schema file in the monorepo, checked by both the Go gate and the Node worker, with a contract test.
 - RabbitMQ setup (Decided): durable queue, publisher confirms before the gate replies 202, consumer acks after the transaction commits, a retry limit, and a dead-letter queue for bad messages. Messages are JSON checked against a shared schema file.
-- API keys (Decided): a short readable prefix plus a random secret; only a hash is stored; shown once. The gate caches key and plan data with a short lifetime, and an explicit invalidation is sent when a key is revoked.
-- Login and tokens (Decided): a short-lived access token plus a refresh token, both in httpOnly cookies, with the refresh token rotated on use. Cookies need SameSite and protection on state-changing requests.
+- API keys (Decided): a short readable prefix plus a random secret; only a hash is stored; shown once. The API writes each key's data and plan limits to Redis when a key is created or the plan changes and deletes the entry when a key is revoked; entries do not expire, and the API rebuilds the cache from Postgres at startup. The gate never touches the database (see `docs/erd.md`).
+- Login and tokens (Decided): a short-lived access token (15 minutes) plus a refresh token (7 days), both in httpOnly cookies, with the refresh token rotated on use. Cookies need SameSite and protection on state-changing requests.
 - Event ID (Decided): required from the client; events without one get 422. Dedupe depends on it.
 - Event API (Decided): snake_case everywhere; required `event_id`, `user_id`, `event_name`, `timestamp`; numbers sent as strings; unknown fields rejected; quota exceeded is 403 and rate limited is 429. See `docs/contracts/post-events.md`.
 - Timestamps (Decided): everything is stored in UTC, both the client event time and the server received time. The dashboard converts to the viewer's time zone for display. UTC hourly buckets do not line up with IST days (IST is +5:30); this is a known trade-off.
@@ -127,4 +127,4 @@ Still open: Kubernetes (optional, Phase 6 only). The `POST /events` contract is 
 - Billing screens: billing settings, paywall and limit-reached states.
 - Reports and alerts: CSV/PDF export, live feed, spike alerts (some stretch).
 - Operations: health and readiness endpoints, structured JSON logs with request IDs, Prometheus and Grafana, CI/CD, deployment, README as architecture doc and runbook.
-- Not in the original spec, worth considering: test event sender, data retention job, event catalog page, audit log (optional).
+- Not in the original spec, worth considering: test event sender (suggested early), data retention job, event catalog page, audit log (optional).

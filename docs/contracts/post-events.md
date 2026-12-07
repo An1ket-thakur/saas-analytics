@@ -16,7 +16,7 @@ Served by the Go ingestion gate. The event rules live in `packages/event-schema/
 Authorization: Bearer <api_key>
 ```
 
-A missing, unknown or revoked key returns 401. The gate reads key and plan data from a Redis cache (short lifetime, invalidated on revoke).
+A missing, unknown or revoked key returns 401. The gate reads key and plan data from a Redis cache that the API keeps current: entries are written when a key is created or the plan changes, deleted when a key is revoked, and do not expire (see `docs/erd.md`).
 
 ## Event
 
