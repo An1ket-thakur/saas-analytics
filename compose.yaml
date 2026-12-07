@@ -10,6 +10,7 @@ services:
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
+      # PostgreSQL 18+ images keep data in /var/lib/postgresql/18/docker, so the volume mounts one level up.
       - postgres18_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_SUPERUSER:-postgres}"]
@@ -69,7 +70,7 @@ services:
 
   # One-off: creates the database and the three roles. Idempotent, safe to re-run.
   db-bootstrap:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     depends_on:
       postgres:
         condition: service_healthy
@@ -85,6 +86,7 @@ services:
       - ./infra/postgres:/bootstrap:ro
     command: ["sh", "/bootstrap/bootstrap.sh"]
     restart: "no"
+
   # One-off: applies the SQL migrations as app_owner. Services that need tables wait on this
   # (depends_on: migrate: condition: service_completed_successfully). Services never migrate.
   migrate:
@@ -99,6 +101,7 @@ services:
     restart: "no"
 
   # ---- Walking skeleton: empty services ----
+
   gate:
     build: ./services/ingestion
     depends_on:
@@ -167,7 +170,7 @@ services:
     restart: unless-stopped
 
 volumes:
-  postgres_data:
+  postgres18_data:
   redis_data:
   rabbitmq_data:
   mailpit_data:

@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 
 export DOCKER_BUILDKIT=1
 export COMPOSE_DOCKER_CLI_BUILD=1
-export COMPOSE_BAKE = false # build one service at a time instead of all in parallel
+export COMPOSE_BAKE=false # build one service at a time instead of all in parallel
 
 SERVICES="migrate gate worker api dashboard"
 BASE_IMAGES="node:22-alpine golang:1.24-alpine alpine:3.21"
