@@ -1,5 +1,4 @@
-# SaaS Analytics
-
+# SaaS Analytics ![CI Status](https://github.com/An1ket-thakur/saas-analytics/actions/workflows/ci.yml/badge.svg)
 A multi-tenant analytics and observability platform: customers send events over HTTP, the platform stores and counts them, rolls them up into hourly and daily totals, shows dashboards, and bills by usage. This is a learning project. It optimises for understanding and a clean demo, not for scale or sales.
 
 > **Status:** Phase 0 (foundations). The walking skeleton runs; no product features yet. Sections marked *TODO* are filled in as each phase lands.

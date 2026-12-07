@@ -1,5 +1,4 @@
 # Multi-Tenant SaaS Analytics & Observability Platform: Plan
-![CI Status](https://github.com/An1ket-thakur/saas-analytics/actions/workflows/ci.yml/badge.svg)
 Last updated: 2026-12-07.
 
 Companion doc: the product spec (event model, metrics, plans, design decisions).
