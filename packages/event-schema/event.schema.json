@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saas-analytics.local/schemas/event.schema.json",
+  "title": "Event",
+  "description": "One event, as sent to POST /events (or as an item of POST /events/batch). Rules that JSON Schema cannot express (timestamp window, serialized size, batch size) are enforced by the gate; see docs/contracts/post-events.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event_id", "user_id", "event_name", "timestamp"],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$",
+      "description": "Chosen by the client. Dedupe key (with project and event timestamp). Resending the same id is safe."
+    },
+    "user_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "The customer's end user. Send an opaque id, not an email address."
+    },
+    "event_name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "description": "snake_case. Open names; new names are added to the event catalog."
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$",
+      "description": "Client event time, RFC 3339 in UTC with a trailing Z. The gate rejects it if older than 7 days or more than 1 day in the future."
+    },
+    "properties": {
+      "type": "object",
+      "maxProperties": 20,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "string", "maxLength": 256 },
+          { "type": "boolean" }
+        ]
+      },
+      "description": "Optional, flat. Values are strings or booleans; send numbers (decimals, large integers) as strings. Rollups never aggregate on these."
+    }
+  }
+}

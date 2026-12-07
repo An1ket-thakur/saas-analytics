@@ -1,0 +1,6 @@
+packages:
+  - services/worker
+  - services/api
+  - services/dashboard
+  - packages/*
+  - migrations

@@ -1,0 +1,9 @@
+{
+  "name": "saas-analytics",
+  "private": true,
+  "description": "Multi-tenant SaaS analytics & observability platform (learning project)",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  }
+}

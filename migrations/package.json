@@ -1,0 +1,13 @@
+{
+  "name": "@analytics/migrations",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Hand-written SQL migrations applied by node-pg-migrate (run as app_owner)",
+  "scripts": {
+    "migrate": "node-pg-migrate --migrations-dir sql --migration-file-language sql --migrations-table pgmigrations"
+  },
+  "dependencies": {
+    "node-pg-migrate": "^9.0.0",
+    "pg": "^8.23.1"
+  }
+}

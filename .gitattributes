@@ -1,0 +1,9 @@
+# Keep LF line endings in the repo and on checkout, so shell scripts and files that run inside Linux
+# containers (for example infra/postgres/bootstrap.sh) do not break on Windows.
+* text=auto eol=lf
+
+# Binary files: leave untouched.
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary

@@ -1,0 +1,196 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Works out which parts of the monorepo a change touches, so each job below
+  # runs only when it needs to. Output `changed` is a JSON array of filter names.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      changed: ${{ steps.filter.outputs.changes }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            workflow: &workflow
+              - '.github/workflows/**'
+            node_shared: &node_shared
+              - '.github/workflows/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - '.npmrc'
+              - 'tsconfig.base.json'
+              - 'packages/**'
+            ingestion:
+              - *workflow
+              - 'services/ingestion/**'
+            worker:
+              - *node_shared
+              - 'services/worker/**'
+            api:
+              - *node_shared
+              - 'services/api/**'
+            dashboard:
+              - *node_shared
+              - 'services/dashboard/**'
+            migrations:
+              - *node_shared
+              - 'migrations/**'
+              - 'infra/postgres/**'
+              - 'compose.yaml'
+              - '.env.example'
+            stack:
+              - '.github/workflows/**'
+              - 'services/**'
+              - 'packages/**'
+              - 'migrations/**'
+              - 'infra/**'
+              - 'compose.yaml'
+              - '.env.example'
+              - '.dockerignore'
+              - '.npmrc'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'tsconfig.base.json'
+
+  go:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.changed), 'ingestion')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/ingestion
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: services/ingestion/go.mod
+          cache-dependency-path: services/ingestion/go.sum
+      - run: go mod verify
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Not gofmt-formatted:"
+            echo "$unformatted"
+            exit 1
+          fi
+      - run: go vet ./...
+      - run: go build ./...
+      - run: go test ./...
+
+  # Type-checks and builds each changed Node service (tsc / next build).
+  node:
+    needs: changes
+    if: >-
+      contains(fromJSON(needs.changes.outputs.changed), 'worker') ||
+      contains(fromJSON(needs.changes.outputs.changed), 'api') ||
+      contains(fromJSON(needs.changes.outputs.changed), 'dashboard')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      # No `version` input: it is read from "packageManager" in package.json.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install and build the changed services
+        env:
+          CHANGED: ${{ needs.changes.outputs.changed }}
+        run: |
+          selected=()
+          for service in worker api dashboard; do
+            if echo "$CHANGED" | jq -e --arg s "$service" 'index($s) != null' > /dev/null; then
+              selected+=("$service")
+            fi
+          done
+
+          filters=()
+          for service in "${selected[@]}"; do
+            filters+=(--filter "@analytics/$service")
+          done
+
+          pnpm install --frozen-lockfile "${filters[@]}"
+          for service in "${selected[@]}"; do
+            echo "::group::build $service"
+            pnpm --filter "@analytics/$service" build
+            echo "::endgroup::"
+          done
+
+  # Same path as local and deploys: bootstrap roles, run the migrations, then prove
+  # grants and row-level security with infra/postgres/verify.sql.
+  database:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.changed), 'migrations')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: cp .env.example .env
+      - name: Start Postgres
+        run: docker compose up -d --wait postgres
+      - name: Bootstrap roles and run migrations
+        run: docker compose run --rm migrate
+      - name: Verify grants and row-level security
+        run: docker compose exec -T postgres psql -U postgres -d analytics -v ON_ERROR_STOP=1 -f - < infra/postgres/verify.sql
+      - name: Logs
+        if: failure()
+        run: docker compose logs --no-color
+
+  # Walking-skeleton check: build every image, start the stack, send a test message
+  # through the gate and RabbitMQ, and wait for the worker to log it.
+  smoke:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.changed), 'stack')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - run: cp .env.example .env
+      - name: Build and start the stack
+        run: docker compose up -d --build
+      - name: Services are up
+        run: |
+          curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://127.0.0.1:8080/readyz
+          curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://127.0.0.1:3001/health
+          curl -fsS --retry 30 --retry-delay 2 --retry-connrefused -o /dev/null http://127.0.0.1:3000/
+      - name: Test message reaches the worker
+        run: |
+          id=$(curl -fsS -X POST http://127.0.0.1:8080/test-message | jq -r .id)
+          echo "sent message $id"
+          for _ in $(seq 1 30); do
+            if docker compose logs --no-color worker | grep -q "$id"; then
+              echo "worker logged the message"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "worker never logged message $id"
+          exit 1
+      - name: Logs
+        if: failure()
+        run: docker compose logs --no-color
