@@ -1,5 +1,5 @@
 # Multi-Tenant SaaS Analytics & Observability Platform: Plan
-
+![CI Status](https://github.com/An1ket-thakur/saas-analytics/actions/workflows/ci.yml/badge.svg)
 Last updated: 2026-12-07.
 
 Companion doc: the product spec (event model, metrics, plans, design decisions).
@@ -93,7 +93,7 @@ Decided? = Yes means settled; the code follows it. No means not yet decided.
 
 | Phase | Name | Goal | Deliverables | Status | Notes |
 |---|---|---|---|---|---|
-| 0 | Foundations | Decide the shape before writing features | Decision log with no core TBDs; monorepo; event schema file; plan limits written down; ERD; contracts for POST /events and the main API; Docker Compose (Postgres, Redis, RabbitMQ with management UI, Mailpit) with health checks and volumes; role bootstrap script; one-off migrate service (node-pg-migrate); walking skeleton (an empty service each for gate, worker, API and dashboard, with a test message from the gate reaching the worker's log); CI skeleton; README outline | In progress | Build steps 1 to 5 are written, and a test message from the gate reaching the worker's log was confirmed on 2026-12-03. The POST /events contract and event schema are written (docs/contracts/post-events.md). The main API contract is written too (docs/contracts/api.md). The ERD is written (docs/erd.md). Still open: the first CI run. |
+| 0 | Foundations | Decide the shape before writing features | Decision log with no core TBDs; monorepo; event schema file; plan limits written down; ERD; contracts for POST /events and the main API; Docker Compose (Postgres, Redis, RabbitMQ with management UI, Mailpit) with health checks and volumes; role bootstrap script; one-off migrate service (node-pg-migrate); walking skeleton (an empty service each for gate, worker, API and dashboard, with a test message from the gate reaching the worker's log); CI skeleton; README outline | Done | Build steps 1 to 5 are written, and a test message from the gate reaching the worker's log was confirmed on 2026-12-03. The POST /events contract and event schema are written (docs/contracts/post-events.md). The main API contract is written too (docs/contracts/api.md). The ERD is written (docs/erd.md). CI had its first green run on 2026-12-07. |
 | 1 | Identity and tenancy | Users, orgs, safe data separation | Access and refresh tokens in httpOnly cookies (15 minutes and 7 days), email verification and password reset, organizations, memberships, RBAC (Owner/Admin/Member), email-token invites sent through Resend (Mailpit in development), per-project API keys, org switcher shell in Next.js | Not started | The first real tenancy migration drops the throwaway rls_probe table. |
 | 2 | Ingestion pipeline | Events flow in reliably | Go POST /events, API-key check, payload validation, queue, worker storing raw events with dedupe, health endpoints, test event sender, load-test baseline | Not started | Replaces the skeleton's POST /test-message and skeleton.test queue with POST /events and the real events queue (retry limit, dead-letter queue). Adds the contract test between Go and Node. |
 | 3 | Rollups and dashboard | Turn events into insight | Hourly rollup table (daily and longer buckets are summed from it at read time), query API, charts (volume, top events, active users), Redis cache, loading/error/empty states | Not started |  |
@@ -103,7 +103,7 @@ Decided? = Yes means settled; the code follows it. No means not yet decided.
 
 ## Phase 0 checklist
 
-Phase 0 is complete when CI has had a first green run. The skeleton run was confirmed on 2026-12-03: a test message sent to the gate appeared in the worker's log.
+Phase 0 is complete: every deliverable below is done. The skeleton run was confirmed on 2026-12-03: a test message sent to the gate appeared in the worker's log.
 
 | Deliverable | Status | Notes |
 |---|---|---|
@@ -117,7 +117,7 @@ Phase 0 is complete when CI has had a first green run. The skeleton run was conf
 | Docker Compose | Done | Postgres 18, Redis 7, RabbitMQ 4 with management UI, Mailpit; health checks and volumes. Running. |
 | Role bootstrap and migrate service | Done | Run through Compose; infra/postgres/verify.sql passes (grants and RLS). |
 | Walking skeleton | Done | Gate (Go), worker (Node), API (NestJS), dashboard (Next.js). Gate to RabbitMQ to worker confirmed on 2026-12-03; the worker also recovered after RabbitMQ went away. |
-| CI skeleton | Written and linted; first run pending | .github/workflows/ci.yml. |
+| CI skeleton | Done | .github/workflows/ci.yml. First green run on 2026-12-07. Pull requests run only the jobs their files affect; pushes to main run everything. |
 | README outline | Done | Root README plus a README in each service, package, migrations/ and infra/postgres/. |
 
 ## Build notes (Phase 0)
